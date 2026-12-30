@@ -1,0 +1,6 @@
+# Données locales générées par l'application
+data/
+
+# Python
+__pycache__/
+*.py[cod]
