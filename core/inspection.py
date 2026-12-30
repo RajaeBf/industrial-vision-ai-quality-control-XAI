@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 
 from patchcore_inference import analyze_product
+from lime_explanation import explain_with_lime
 
 
 def decode_image_bytes(data: bytes):
@@ -38,6 +39,27 @@ def run_inspection_batch(model, device, items, threshold, category, progress_cal
 
         result = analyze_product(model, device, bgr, threshold=threshold)
 
+        lime_overlay = None
+        lime_contributions = []
+        lime_error = None
+        try:
+            lime_result = explain_with_lime(
+                model=model,
+                device=device,
+                image_bgr=bgr,
+                threshold=threshold,
+                num_samples=50,
+            )
+            lime_overlay = np.clip(
+                lime_result["lime_overlay"] * 255.0,
+                0,
+                255,
+            ).astype(np.uint8)
+            lime_contributions = lime_result.get("contributions", [])
+        except Exception as exc:
+            # LIME ne doit pas empêcher l'enregistrement de la décision PatchCore.
+            lime_error = str(exc)
+
         timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
         results.append(
             {
@@ -53,6 +75,9 @@ def run_inspection_batch(model, device, items, threshold, category, progress_cal
                 "height": int(bgr.shape[0]),
                 "original_rgb": cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB),
                 "heatmap_rgb": cv2.cvtColor(result["heatmap_overlay"], cv2.COLOR_BGR2RGB),
+                "lime_overlay_rgb": lime_overlay,
+                "lime_contributions": lime_contributions,
+                "lime_error": lime_error,
                 "debug_raw_output_type": result["debug_raw_output_type"],
                 "debug_raw_output_repr": result["debug_raw_output_repr"],
             }

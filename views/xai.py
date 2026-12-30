@@ -89,6 +89,45 @@ def render() -> None:
             scrolling=False,
         )
 
+    # ---------- Explication LIME ----------
+    st.markdown("## Explication LIME")
+    st.caption(
+        "LIME masque différentes régions de l'image et mesure leur influence "
+        "sur le score d'anomalie PatchCore. Les contours rouges correspondent "
+        "aux régions qui augmentent la tendance vers l'anomalie."
+    )
+
+    lime_overlay = result.get("lime_overlay_rgb")
+    lime_error = result.get("lime_error")
+
+    if lime_overlay is not None:
+        lime_uri = ui.rgb_to_data_uri(lime_overlay, ".jpeg", 88)
+        st.markdown(
+            ui.image_panel_html(
+                "Explication LIME",
+                "Régions influençant la décision PatchCore",
+                lime_uri,
+            ),
+            unsafe_allow_html=True,
+        )
+
+        contributions = result.get("lime_contributions", [])
+        with st.expander("Détails des contributions LIME"):
+            if contributions:
+                for item in contributions:
+                    st.write(
+                        f"Superpixel {item['superpixel_id']} : "
+                        f"{item['contribution']:+.4f} — "
+                        f"{item['effect']}"
+                    )
+            else:
+                st.info("Aucune contribution LIME positive significative n'a été retenue.")
+    elif lime_error:
+        st.warning(
+            "La décision PatchCore est disponible, mais LIME n'a pas pu être calculé : "
+            f"{lime_error}"
+        )
+
     details_left, details_right = st.columns([1.05, 1], gap="large")
     with details_left:
         ui.region_panel(result)

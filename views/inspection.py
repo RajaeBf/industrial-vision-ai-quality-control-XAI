@@ -77,11 +77,6 @@ def _render_result_card(result: dict, is_first: bool) -> None:
                 width="stretch",
             )
 
-        if is_first:
-            with st.expander("Debug (premier produit) — type et contenu brut de la sortie modèle"):
-                st.write(f"Type : `{result['debug_raw_output_type']}`")
-                st.code(result["debug_raw_output_repr"])
-
 
 def render() -> None:
     category = st.session_state.get("category", "default")

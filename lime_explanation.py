@@ -92,16 +92,12 @@ def explain_with_lime(model, device, image_bgr, threshold, num_samples=50):
     contributions.sort(
         key=lambda item: item["contribution"], reverse=True
     )
-    display_mask = lime_mask.copy()
-    display_mask[~product_mask] = 0
 
     return {
         "lime_overlay": mark_boundaries(
-    lime_result / 255.0,
-    display_mask,
-    color=(1, 0, 0),
-    mode="thick"
-),
+            lime_result / 255.0, lime_mask,
+            color=(1, 0, 0), mode="thick"
+        ),
         "lime_mask": lime_mask,
         "contributions": contributions[:8],
     }
