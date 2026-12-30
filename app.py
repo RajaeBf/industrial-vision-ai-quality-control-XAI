@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 import streamlit as st
 import gdown
+from lime_explanation import explain_with_lime
 
 from patchcore_inference import load_model, analyze_product
 
@@ -95,6 +96,9 @@ def _run_analysis(model, device, items, threshold):
     scores = []
     for i, (name, crop) in enumerate(items):
         result = analyze_product(model, device, crop, threshold=threshold)
+        lime_result = None
+        if result["status"] == "DEFAUT":
+            lime_result = explain_with_lime(model, device, crop, threshold, num_samples=50)
         scores.append(result["score"])
         n_ok += result["status"] == "OK"
         n_defaut += result["status"] == "DEFAUT"
@@ -114,10 +118,14 @@ def _run_analysis(model, device, items, threshold):
                 cv2.cvtColor(result["heatmap_overlay"], cv2.COLOR_BGR2RGB),
                 caption="Carte de chaleur + zone du defaut",
             )
-        if i == 0:
-            with st.expander("🔧 Debug (premier produit) — type et contenu brut de la sortie modele"):
-                st.write(f"Type : `{result['debug_raw_output_type']}`")
-                st.code(result["debug_raw_output_repr"])
+            if lime_result is not None:
+                st.image(lime_result["lime_overlay"], caption="Explication LIME", use_container_width=True)
+
+        if lime_result is not None:
+            with st.expander("Pourquoi cette décision ?"):
+                st.info("Les zones rouges de LIME augmentent le score d'anomalie. Les zones bleues le réduisent.")
+                for item in lime_result["contributions"]:
+                    st.write(f"Zone {item['superpixel_id']} : {item['contribution']:+.4f} — {item['effect']}")
         st.divider()
 
     st.subheader("Resume")
@@ -126,7 +134,7 @@ def _run_analysis(model, device, items, threshold):
     c2.metric("Bons", n_ok)
     c3.metric("Defectueux", n_defaut)
     c4.metric("Plage de scores", f"{min(scores):.3f} — {max(scores):.3f}")
-    if max(scores) - min(scores) < 1e-6:
+    if len(scores) > 1 and max(scores) - min(scores) < 1e-6:
         st.error(
             "Tous les scores sont identiques : le checkpoint a probablement un "
             "probleme de calibration plutot qu'un probleme de pipeline."
